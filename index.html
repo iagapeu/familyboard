@@ -7,6 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>ArchiKHC FamilyBoard</title>
+<script>window.FB_KEY="fb_"</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%238ab4ff'/%3E%3Cpath d='M15 33L32 18l17 15v15H15z' fill='white'/%3E%3Ccircle cx='32' cy='37' r='4.5' fill='%23ff9a76'/%3E%3C/svg%3E">
 <style>
 :root{--onac:#fff;--bg:#0e1013;--card:#16191e;--card2:#1e2228;--line:#262b33;--tx:#eceef1;--mu:#878e99;--ac:#8ab4ff;--fam:#8ab4ff;--kid:#ff9a76;--hol:#ff7a85;--ok:#6fd3a0;--warn:#ffcf66;--bad:#ff7a7a;--r:18px}
@@ -345,6 +346,8 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
 #dim.off .nc{display:block}
 #toast{position:fixed;left:50%;bottom:4.6rem;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:.6rem 1.1rem;border-radius:999px;font-size:.9rem;z-index:99;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90%;text-align:center}
 #toast.on{opacity:1}
+.cm #dBot,.cm #dMonth,.cm #dRadio,.cm #dYt,.cm #dNews,.cm #dStock,.cm #dFrame{display:none!important}
+.cm #frame,.cm #remind{display:none!important}
 /* 휴대폰 */
 @media (max-width:640px){
   #time{font-size:4rem}
@@ -408,6 +411,7 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
   <button class="dk" id="dFrame"></button>
   <button class="dk" id="dOff"></button>
   <div class="sp"></div>
+  <button class="dk" id="dInst" style="display:none"></button>
   <button class="dk" id="dRef"></button>
   <button class="dk" id="dSet"></button>
 </nav>
@@ -422,7 +426,7 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
 (function(){
 'use strict';
 /* ───────── 기본 ───────── */
-var VER='1.6.5', BLOG='https://blog.naver.com/iagapeu';
+var VER='1.7.1', BLOG='https://blog.naver.com/iagapeu';
 function $(s,el){return (el||document).querySelector(s)}
 function $$(s,el){return Array.prototype.slice.call((el||document).querySelectorAll(s))}
 function pad(n){return (n<10?'0':'')+n}
@@ -430,6 +434,8 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function lines(s){return String(s||'').split('\n').map(function(x){return x.trim()}).filter(Boolean)}
 var DAYS=['일','월','화','수','목','금','토'];
 
+var KP=window.FB_KEY||'fb'+'_',CM=window.FB_MODE==='commute';
+if(CM)document.documentElement.classList.add('cm');
 var DEF={
   api:'', token:'', members:'엄마,아빠,아이', me:'아이', bot:'보리',
   place:'서울', lat:'37.5665', lon:'126.9780',
@@ -450,8 +456,9 @@ var DEF={
   statuses:'🏢 회사|🌙 야근|✈️ 출장|🚗 이동 중|🏠 집|📵 회의 중|🍽️ 식사 중|💤 휴식',
   questions:'오늘 날씨 어때?\n오늘 내 일정 뭐야?\n한글을 만든 사람은 누구야?\n재미있는 퀴즈 내줘\n공룡 이야기 해줘\n영어 단어 하나 알려줘'
 };
-var S=(function(){var o={};try{o=JSON.parse(localStorage.getItem('fb_cfg')||'{}')}catch(e){}for(var k in DEF)if(!(k in o))o[k]=DEF[k];return o})();
-function saveS(){try{localStorage.setItem('fb_cfg',JSON.stringify(S))}catch(e){}}
+if(CM){DEF.busShow=true;DEF.subShow=true;DEF.stkShow=false;DEF.busTimes='06:30-09:30|60\n17:30-20:30|90';DEF.uiScale='110'}
+var S=(function(){var o={};try{o=JSON.parse(localStorage.getItem(KP+'cfg')||'{}')}catch(e){}for(var k in DEF)if(!(k in o))o[k]=DEF[k];return o})();
+function saveS(){try{localStorage.setItem(KP+'cfg',JSON.stringify(S))}catch(e){}}
 function members(){return String(S.members).split(',').map(function(x){return x.trim()}).filter(Boolean)}
 
 /* 아이콘 */
@@ -797,8 +804,8 @@ function openBankList(){
 
 /* ───────── 할 일 크게 보기 + 타이머 ───────── */
 var TM=null; // {key,title,total,end,left,paused}
-try{TM=JSON.parse(localStorage.getItem('fb_tm')||'null')}catch(e){TM=null}
-function tmSave(){try{localStorage.setItem('fb_tm',JSON.stringify(TM))}catch(e){}}
+try{TM=JSON.parse(localStorage.getItem(KP+'tm')||'null')}catch(e){TM=null}
+function tmSave(){try{localStorage.setItem(KP+'tm',JSON.stringify(TM))}catch(e){}}
 function tmLeft(){if(!TM)return 0;return TM.paused?TM.left:Math.max(0,TM.end-Date.now())}
 function mmss(ms){var s=Math.ceil(ms/1000),m=Math.floor(s/60);return pad(m)+':'+pad(s%60)}
 var TSEL={key:null,min:10};
@@ -1004,9 +1011,9 @@ function loadPhotoList(){
 }
 function buildOrder(){var o=PH.ids.slice();if(S.photoOrder==='random'){for(var i=o.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=o[i];o[i]=o[j];o[j]=t}}PH.order=o;PH.i=PH.i<0?-1:PH.i%Math.max(o.length,1)}
 /* 사진 캐시: 한 번 받은 사진은 기기에 저장해 두고 다시 쓰기 */
-var PC={ok:('caches' in window)&&window.isSecureContext!==false,name:'fb-photos-v1',idx:{},urls:[]};
-try{PC.idx=JSON.parse(localStorage.getItem('fb_phc')||'{}')}catch(e){PC.idx={}}
-function pcSave(){try{localStorage.setItem('fb_phc',JSON.stringify(PC.idx))}catch(e){}}
+var PC={ok:('caches' in window)&&window.isSecureContext!==false,name:KP+'photos-v1',idx:{},urls:[]};
+try{PC.idx=JSON.parse(localStorage.getItem(KP+'phc')||'{}')}catch(e){PC.idx={}}
+function pcSave(){try{localStorage.setItem(KP+'phc',JSON.stringify(PC.idx))}catch(e){}}
 function pcKey(id){return 'https://familyboard.cache/photo/'+encodeURIComponent(id)}
 function pcCount(){return Object.keys(PC.idx).length}
 function pcGet(id){
@@ -1491,8 +1498,10 @@ var FIELDS=[
 ];
 function openSettings(first){
   var h='<h2>설정</h2>'+(first?'<div class="empty" style="padding:0 0 .5rem">처음 오셨네요 👋 Apps Script 주소와 토큰부터 넣어주세요.</div>':'');
+  var CMSEC={'연결 (Apps Script)':1,'날씨 위치':1,'날씨':1,'교통·주식 칸':1,'버스 정류장':1,'화면':1,'설정 잠금 (이 기기만)':1},cmOn=true;
   FIELDS.forEach(function(f){
-    if(f[0]==='#'){h+='<div class="sec">'+f[1]+'</div>';return}
+    if(f[0]==='#'){cmOn=!CM||!!CMSEC[f[1]];if(cmOn)h+='<div class="sec">'+f[1]+'</div>';return}
+    if(!cmOn)return;
     var v=S[f[0]],id='s_'+f[0];
     if(f[2]==='area')h+='<div class="f"><label>'+esc(f[1])+'</label><textarea id="'+id+'">'+esc(v)+'</textarea></div>';
     else if(f[2]==='select')h+='<div class="f"><label>'+esc(f[1])+'</label><select id="'+id+'">'+f[3].map(function(o){return '<option value="'+o[0]+'"'+(o[0]===v?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></div>';
@@ -1508,7 +1517,7 @@ function openSettings(first){
   h+='<div class="btns"><button class="btn danger" id="sTest">연결 테스트</button><button class="btn" data-close>닫기</button><button class="btn pri" id="sSave">저장</button></div>';
   h+='<div class="foot">ArchiKHC FamilyBoard v'+VER+' · 만든이 김현철<br><a href="'+BLOG+'" target="_blank">'+BLOG.replace('https://','')+'</a></div>';
   openModal(h);
-  function collect(){FIELDS.forEach(function(f){if(f[0]==='#')return;var el=$('#s_'+f[0]);S[f[0]]=f[2]==='check'?el.checked:f[2]==='color'?el.getAttribute('data-v'):el.value.trim()})}
+  function collect(){FIELDS.forEach(function(f){if(f[0]==='#')return;var el=$('#s_'+f[0]);if(!el)return;S[f[0]]=f[2]==='check'?el.checked:f[2]==='color'?el.getAttribute('data-v'):el.value.trim()})}
   $$('#box input[type=color]').forEach(function(el){el.oninput=function(){el.setAttribute('data-v',el.value);$('#'+el.id+'_t').textContent=el.value;var k=el.id.slice(2),o=S[k];S[k]=el.value;applyColors();applyFonts();S[k]=o}});
   $$('#box [data-reset]').forEach(function(b){b.onclick=function(){var k=b.getAttribute('data-reset'),el=$('#s_'+k);el.setAttribute('data-v','');$('#s_'+k+'_t').textContent='기본';var o=S[k];S[k]='';applyColors();applyFonts();el.value=curVar(k);S[k]=o}});
   $('#s_palette').onchange=function(){var o=S.palette,p=PAL[this.value]||{};S.palette=this.value;
@@ -1517,7 +1526,7 @@ function openSettings(first){
   ['font','clockFont'].forEach(function(k){$('#s_'+k).onchange=function(){var o=S[k];S[k]=this.value;applyFonts();S[k]=o}});
   $('#sSave').onclick=function(){collect();saveS();closeModal();toast('저장했어요');cWho=S.me;renderCompose();renderMemos();buildOrder();applyMenus();applyScale();tickClock();applyColors();applyFonts();layApply();renderBank();applyAlign();renderWeather();renderTodo();refreshAll(true)};
   $('#sTest').onclick=function(){collect();api('ping').then(function(r){alert('✅ 연결 성공\n서버: '+(r.ver||'예전 버전 (새로 배포 필요)')+'\n\n'+r.cals.map(function(c){return (c.ok?'✅ ':'❌ ')+c.name}).join('\n'))}).catch(function(e){alert('❌ '+e.message)})};
-  $('#sPC').onclick=function(){pcClear().then(function(){toast('저장된 사진을 비웠어요');closeModal()})};
+  if($('#sPC'))$('#sPC').onclick=function(){pcClear().then(function(){toast('저장된 사진을 비웠어요');closeModal()})};
   $('#sGeo').onclick=function(){var n=$('#s_place').value.trim();if(!n)return;
     fetch('https://geocoding-api.open-meteo.com/v1/search?count=5&language=ko&name='+encodeURIComponent(n)).then(function(r){return r.json()}).then(function(j){
       var r=(j.results||[]).filter(function(x){return x.country_code==='KR'})[0]||(j.results||[])[0];
@@ -1550,6 +1559,7 @@ $('#dBot').onclick=openBot;$('#dRadio').onclick=openRadio;$('#dFrame').onclick=o
 $('#dYt').onclick=openYt;$('#dNews').onclick=openNews;$('#dStock').onclick=function(){openStock('1d')};
 function applyMenus(){$('#dRadio').style.display=S.menuRadio?'':'none';$('#dYt').style.display=S.menuYt?'':'none';$('#dNews').style.display=S.menuNews?'':'none';$('#dStock').style.display=S.menuStock?'':'none'}
 applyMenus();
+$('#dInst').innerHTML='📲<span>앱 설치</span>';$('#dInst').onclick=function(){if(!INST)return;INST.prompt();INST.userChoice.then(function(){INST=null;$('#dInst').style.display='none'})};
 $('#dRef').onclick=function(){toast('새로 불러오는 중…');refreshAll(true)};
 
 /* ───────── 스케줄러 ───────── */
@@ -1557,9 +1567,9 @@ var LAST={},lastTouch=Date.now(),reloaded=false;
 function due(k,sec,force){if(force||!LAST[k]||Date.now()-LAST[k]>sec*1000){LAST[k]=Date.now();return true}return false}
 function refreshAll(force){
   if(asleep()&&!force)return;
-  if(due('ev',300,force))loadEvents();
-  if(due('memo',30,force))loadMemos();
-  if(S.bankShow&&due('bank',120,force))loadBank();
+  if(!CM&&due('ev',300,force))loadEvents();
+  if(!CM&&due('memo',30,force))loadMemos();
+  if(!CM&&S.bankShow&&due('bank',120,force))loadBank();
   if(S.stkShow&&due('tstk',300,force))loadTileStocks();
   if(force)showSecs();
   if(due('wx',1200,force))loadWeather();
@@ -1568,7 +1578,7 @@ function refreshAll(force){
   if(bw){if(due('bus',bw.sec,force))loadBus()}
   else if(busPinned()){if(due('bus',60,force))loadBus()}
   else if(force||LAST.busShown!==false)busIdle();
-  if(due('ph',3600,force))loadPhotoList();
+  if(!CM&&due('ph',3600,force))loadPhotoList();
 }
 function tick(){
   tickClock();applyDim();renderTodo();checkRemind();
@@ -1627,24 +1637,27 @@ function applyColors(){
 
 /* ───────── 화면 배치: 12칸 격자, 기기마다 따로 저장 ───────── */
 var WN={clock:'시계',weather:'날씨',bus:'교통·주식',todo:'할 일',bank:'행복 통장',cal:'일정',photo:'사진',memo:'가족 톡'};
-var LAY_DEF={
+var LAY_FULL={
   land:{clock:[0,0,4,3],weather:[0,3,4,5],bus:[0,8,4,4],todo:[4,0,4,5],bank:[4,5,4,2],cal:[4,7,4,5],photo:[8,0,4,5],memo:[8,5,4,7]},
   port:{clock:[0,0,12,3],todo:[0,3,12,5],bank:[0,8,12,2],cal:[0,10,12,7],weather:[0,17,12,5],memo:[0,22,12,7],photo:[0,29,12,5],bus:[0,34,12,4]}
 };
+var LAY_CM={land:{clock:[0,0,5,4],weather:[0,4,5,8],bus:[5,0,7,12]},port:{clock:[0,0,12,3],weather:[0,3,12,6],bus:[0,9,12,13]}};
+var CM_W={clock:1,weather:1,bus:1};
+var LAY_DEF=CM?LAY_CM:LAY_FULL;
 var LAY=null,LMODE='';
 function layMode(){return window.innerWidth<window.innerHeight*1.05?'port':'land'}
-function layLoad(){var m=layMode(),o=null;try{o=JSON.parse(localStorage.getItem('fb_lay_'+m)||'null')}catch(e){}
-  var d=JSON.parse(JSON.stringify(LAY_DEF[m]));
+function layLoad(){var m=layMode(),o=null;try{o=JSON.parse(localStorage.getItem(KP+'lay_'+m)||'null')}catch(e){}
+  var d=JSON.parse(JSON.stringify(LAY_DEF[m]));if(CM)['todo','bank','cal','photo','memo'].forEach(function(k){d[k]=[0,0,1,1]});
   if(o&&o.pos){for(var k in d)if(o.pos[k])d[k]=o.pos[k]}
   return {mode:m,pos:d,hide:(o&&o.hide)||{},fs:(o&&o.fs)||{}}}
-function laySave(){try{localStorage.setItem('fb_lay_'+LAY.mode,JSON.stringify({pos:LAY.pos,hide:LAY.hide,fs:LAY.fs}))}catch(e){}}
-function layReset(){try{localStorage.removeItem('fb_lay_'+layMode())}catch(e){}LAY=null;layApply()}
+function laySave(){try{localStorage.setItem(KP+'lay_'+LAY.mode,JSON.stringify({pos:LAY.pos,hide:LAY.hide,fs:LAY.fs}))}catch(e){}}
+function layReset(){try{localStorage.removeItem(KP+'lay_'+layMode())}catch(e){}LAY=null;layApply()}
 function layApply(){
   if(!LAY||LAY.mode!==layMode())LAY=layLoad();
   var app=$('#app');app.classList.toggle('port',LAY.mode==='port');
   $$('#app .tile').forEach(function(t){var w=t.getAttribute('data-w'),p=LAY.pos[w]||[0,0,4,3],z=(LAY.fs[w]||100)/100;
     t.style.gridColumn=(p[0]+1)+' / span '+p[2];t.style.gridRow=(p[1]+1)+' / span '+p[3];
-    t.classList.toggle('hidden',(!!LAY.hide[w]&&!app.classList.contains('editing'))||(w==='bank'&&!S.bankShow)||(w==='bus'&&!S.busShow&&!S.subShow&&!S.stkShow));
+    t.classList.toggle('hidden',(CM&&!CM_W[w])||(!!LAY.hide[w]&&!app.classList.contains('editing'))||(w==='bank'&&!S.bankShow)||(w==='bus'&&!S.busShow&&!S.subShow&&!S.stkShow));
     t.style.opacity=LAY.hide[w]?'.35':'';
     t.style.zoom=z!==1?z:'';t.style.width=z!==1?(100/z)+'%':'';t.style.height=z!==1?(100/z)+'%':'';
     var nm=t.querySelector('.eh .nm');if(nm)nm.textContent=WN[w]+(z!==1?' · 글자 '+Math.round(z*100)+'%':'')+(LAY.hide[w]?' · 숨김':'');
@@ -1712,6 +1725,9 @@ refreshAll(true);
 setTimeout(nextPhoto,3000);
 setInterval(tick,15000);
 if(!S.api)setTimeout(function(){openSettings(true)},400);
+/* 웹앱(PWA): 홈 화면에 설치·오프라인 열기 */
+if(window.FB_PWA&&'serviceWorker' in navigator&&location.protocol==='https:'){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
+var INST=null;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();INST=e;var b=$('#dInst');if(b)b.style.display=''});
 renderBank();if(TM&&!TM.paused&&tmLeft()<=0){var _t=TM;TM=null;tmSave();setTimeout(function(){ringAlarm(_t.title)},1500)}
 })();
 </script>
